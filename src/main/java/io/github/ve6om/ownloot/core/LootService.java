@@ -9,8 +9,10 @@ import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
 import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.DispenserMenu;
@@ -38,6 +40,15 @@ public final class LootService {
     @Nullable
     public static AbstractContainerMenu openBlock(RandomizableContainerBlockEntity be, int id, Inventory inventory, ServerPlayer player) {
         return buildMenu(LootRules.menuKind(be), id, inventory, viewFor(be, player));
+    }
+
+    /** Called instead of the vanilla menu for a protected minecart or boat. */
+    @Nullable
+    public static AbstractContainerMenu openEntity(ContainerEntity container, int id, Inventory inventory, ServerPlayer player) {
+        PlayerLootStore store = ((LootHolder) container).ownloot$getOrCreateStore();
+        PlayerLootStore.Entry entry = entryFor(store, container, container.level(), Compat.lootTable(container),
+                Compat.lootTableSeed(container), ((Entity) container).position(), player, container.getContainerSize());
+        return buildMenu(LootRules.menuKind(container), id, inventory, new LootView(container, entry));
     }
 
     public static LootView viewFor(RandomizableContainerBlockEntity be, ServerPlayer player) {

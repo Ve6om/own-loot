@@ -19,6 +19,12 @@ stonecutter parameters {
     replacements {
         string(current.parsed >= "1.21.11") {
             replace("ResourceLocation", "Identifier")
+            // Minecarts and boats moved into their own packages
+            replace("entity.vehicle.AbstractMinecart", "entity.vehicle.minecart.AbstractMinecart")
+            replace("entity.vehicle.MinecartHopper", "entity.vehicle.minecart.MinecartHopper")
+            replace("entity.vehicle.MinecartChest", "entity.vehicle.minecart.MinecartChest")
+            replace("entity.vehicle.AbstractChestBoat", "entity.vehicle.boat.AbstractChestBoat")
+            replace("entity.vehicle.ChestBoat", "entity.vehicle.boat.ChestBoat")
         }
         string(current.parsed >= "26.1") {
             replace("classTweaker v2 named", "classTweaker v2 official")

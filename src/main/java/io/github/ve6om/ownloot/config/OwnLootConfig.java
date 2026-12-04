@@ -37,10 +37,16 @@ public final class OwnLootConfig {
     /** Loot containers resist explosions, so a creeper can't wipe everyone's loot. */
     public boolean explosionProof = true;
 
+    /** Chest minecarts (mineshafts) get per-player loot too. */
+    public boolean minecarts = true;
+
+    /** Chest boats with a loot table get per-player loot too. */
+    public boolean boats = true;
+
     /** Only handle containers from the "minecraft" namespace. */
     public boolean vanillaContainersOnly = false;
 
-    /** Block entity type ids to leave alone, e.g. "somemod:crate". "somemod:*" matches a whole mod. */
+    /** Block entity or entity type ids to leave alone, e.g. "somemod:crate". "somemod:*" matches a whole mod. */
     public List<String> containerBlacklist = new ArrayList<>(List.of("lootr:*"));
 
     /** Loot table ids to leave alone. "somemod:*" matches a whole namespace. */

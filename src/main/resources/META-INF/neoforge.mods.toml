@@ -8,7 +8,7 @@ modId = "${id}"
 displayName = "${name}"
 version = "${version}"
 authors = "Apollo"
-description = "Server-side per-player loot for chests, barrels and shulker boxes, with optional timed refresh. Vanilla clients need nothing."
+description = "Server-side per-player loot for chests, barrels, shulkers and chest minecarts, with optional timed refresh. Vanilla clients need nothing."
 
 [[mixins]]
 config = "ownloot.mixins.json"
