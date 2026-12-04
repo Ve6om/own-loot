@@ -5,6 +5,7 @@ import io.github.ve6om.ownloot.core.LootHolder;
 import io.github.ve6om.ownloot.core.LootRules;
 import io.github.ve6om.ownloot.core.PlayerLootStore;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
@@ -21,7 +22,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Loot containers only break for players allowed to, and lose their loot table when they do. */
+/** Breaking loot containers: protection with a Lootr-style confirmation. */
 @Mixin(ServerPlayerGameMode.class)
 public abstract class ServerPlayerGameModeMixin {
     @Shadow
@@ -36,7 +37,9 @@ public abstract class ServerPlayerGameModeMixin {
         BlockEntity be = level.getBlockEntity(pos);
         if (!LootRules.isProtectedBlock(be)) return;
 
-        Component denial = LootRules.breakDenial(player, "container");
+        PlayerLootStore store = ((LootHolder) be).ownloot$store();
+        int copies = store == null ? 0 : store.size();
+        Component denial = LootRules.breakDenial(player, GlobalPos.of(level.dimension(), pos.immutable()), copies, "container");
         if (denial != null) {
             Compat.actionBar(player, denial);
             ownloot$refuse(be, cir);

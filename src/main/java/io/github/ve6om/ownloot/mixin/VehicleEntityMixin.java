@@ -3,12 +3,15 @@ package io.github.ve6om.ownloot.mixin;
 import io.github.ve6om.ownloot.OwnLoot;
 import io.github.ve6om.ownloot.config.OwnLootConfig;
 import io.github.ve6om.ownloot.core.Compat;
+import io.github.ve6om.ownloot.core.LootHolder;
 import io.github.ve6om.ownloot.core.LootRules;
+import io.github.ve6om.ownloot.core.PlayerLootStore;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.vehicle.AbstractMinecart;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.entity.vehicle.VehicleEntity;
@@ -39,7 +42,9 @@ public abstract class VehicleEntityMixin {
                 cir.setReturnValue(false);
             }
         } else {
-            Component denial = LootRules.breakDenial(player, container instanceof AbstractMinecart ? "minecart" : "boat");
+            PlayerLootStore store = ((LootHolder) container).ownloot$store();
+            Component denial = LootRules.breakDenial(player, ((Entity) container).getUUID(),
+                    store == null ? 0 : store.size(), container instanceof AbstractMinecart ? "minecart" : "boat");
             if (denial != null) {
                 Compat.actionBar(player, denial);
                 cir.setReturnValue(false);

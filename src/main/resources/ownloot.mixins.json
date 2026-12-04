@@ -17,6 +17,7 @@
     "MinecraftServerMixin",
     "RandomizableContainerBlockEntityMixin",
     "ServerPlayerGameModeMixin",
+    "ServerPlayerMixin",
     "VehicleEntityMixin"
   ],
   "injectors": {

@@ -209,12 +209,16 @@ public final class LootRules {
     }
 
     /**
-     * Null when the player may destroy this loot source; otherwise the message to show.
+     * Null when the player may destroy this loot source now; otherwise the message to show.
+     * With confirmation on, the first sneak-break arms a confirmation for {@code target}
+     * and a second one within the window goes through.
      *
-     * @param what "container", "minecart", ... for the messages
+     * @param target  a GlobalPos or entity UUID, so a confirmation only counts for the same thing
+     * @param copies  how many players already have their own loot here (shown in the warning)
+     * @param what    "chest", "pot", ... for the messages
      */
     @Nullable
-    public static Component breakDenial(ServerPlayer player, String what) {
+    public static Component breakDenial(ServerPlayer player, Object target, int copies, String what) {
         OwnLootConfig c = OwnLoot.config();
         if (c.breakProtection == OwnLootConfig.BreakRule.ANYONE) return null;
         if (c.breakProtection == OwnLootConfig.BreakRule.OPS_ONLY && !Compat.isOp(player)) {
@@ -224,6 +228,18 @@ public final class LootRules {
             return Component.literal("This " + what + " has separate loot for every player. Sneak while breaking to destroy it.")
                     .withStyle(ChatFormatting.YELLOW);
         }
-        return null;
+        if (c.breakConfirmSeconds <= 0) return null;
+        BreakConfirmation pending = (BreakConfirmation) player;
+        long now = player.level().getGameTime();
+        if (pending.ownloot$confirms(target, now)) {
+            // Keep it armed briefly so multi-hit breaks (minecarts) can finish.
+            pending.ownloot$arm(target, now + 40);
+            return null;
+        }
+        pending.ownloot$arm(target, now + c.breakConfirmSeconds * 20L);
+        String others = copies == 0 ? "Nobody has looted it yet."
+                : copies == 1 ? "1 player's own loot is inside." : copies + " players' own loot is inside.";
+        return Component.literal("Destroy this loot " + what + " for everyone? " + others
+                + " Break it again within " + c.breakConfirmSeconds + "s to confirm.").withStyle(ChatFormatting.GOLD);
     }
 }
