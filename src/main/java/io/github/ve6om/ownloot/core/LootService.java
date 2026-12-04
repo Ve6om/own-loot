@@ -1,13 +1,17 @@
 package io.github.ve6om.ownloot.core;
 
+import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundLevelEventPacket;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.Containers;
 import net.minecraft.world.MenuProvider;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Inventory;
@@ -21,7 +25,9 @@ import net.minecraft.world.inventory.MenuType;
 import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.storage.loot.LootParams;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -109,6 +115,32 @@ public final class LootService {
         return chest;
     }
 
+    /**
+     * A player hit a protected pot. Drops their own roll the first time (and after each
+     * refresh) and returns true; returns false if they already have their loot from it.
+     * The pot itself stays for everyone else.
+     */
+    public static boolean lootPot(DecoratedPotBlockEntity pot, ServerPlayer player, boolean showShatter) {
+        ServerLevel level = (ServerLevel) pot.getLevel();
+        PlayerLootStore store = ((LootHolder) pot).ownloot$getOrCreateStore();
+        if (hasUpToDate(store, level, player.getUUID(), 0)) return false;
+        BlockPos pos = pot.getBlockPos();
+        ObjectArrayList<ItemStack> drops = rollItems(level, pot.getLootTable(), pot.getLootTableSeed(), Vec3.atCenterOf(pos), player);
+        store.create(player.getUUID(), 0).rolledAt = level.getGameTime();
+        pot.setChanged();
+        for (ItemStack stack : drops) {
+            Containers.dropItemStack(level, pos.getX(), pos.getY(), pos.getZ(), stack);
+        }
+        // Shatter effect for this player only (a hit already shows it client-side; arrows don't).
+        if (showShatter) player.connection.send(new ClientboundLevelEventPacket(2001, pos, Block.getId(pot.getBlockState()), false));
+        return true;
+    }
+
+    private static boolean hasUpToDate(PlayerLootStore store, Level level, UUID player, int size) {
+        PlayerLootStore.Entry entry = store.get(player);
+        return entry != null && entry.items.size() == size && !isDue(entry, level, level.getGameTime());
+    }
+
     private static PlayerLootStore.Entry entryFor(PlayerLootStore store, Container owner, Level level, ResourceKey<LootTable> table,
                                                   long seed, Vec3 origin, ServerPlayer player, int size) {
         UUID uuid = player.getUUID();
@@ -125,6 +157,12 @@ public final class LootService {
         lootTable.fill(new RollTarget(entry), params((ServerLevel) level, origin, player), rollSeed(level, seed, player, entry.rolledAt));
         owner.setChanged();
         return entry;
+    }
+
+    private static ObjectArrayList<ItemStack> rollItems(ServerLevel level, ResourceKey<LootTable> table, long seed, Vec3 origin, ServerPlayer player) {
+        LootTable lootTable = level.getServer().reloadableRegistries().getLootTable(table);
+        CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
+        return lootTable.getRandomItems(params(level, origin, player), rollSeed(level, seed, player, level.getGameTime()));
     }
 
     /** Same parameters vanilla uses, so loot tables (and mods' loot modifiers) see what they expect. */

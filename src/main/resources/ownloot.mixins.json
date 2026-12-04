@@ -12,6 +12,8 @@
     "CompoundContainerAccessor",
     "ContainerEntityMixin",
     "ContainerOpenersCounterMixin",
+    "DecoratedPotBlockEntityMixin",
+    "DecoratedPotBlockMixin",
     "ExplosionDamageCalculatorMixin",
     "HopperBlockEntityMixin",
     "MinecraftServerMixin",

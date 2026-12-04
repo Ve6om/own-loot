@@ -19,6 +19,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
@@ -98,9 +99,10 @@ public final class LootRules {
         return new Derived(Set.copyOf(dims), Map.copyOf(refresh), c.refreshMinutes * 1200L, Set.copyOf(tables), Set.copyOf(tableNamespaces));
     }
 
-    /** Any per-player loot block. */
+    /** Any per-player loot block: container or decorated pot. */
     public static boolean isProtectedBlock(@Nullable BlockEntity be) {
         if (be instanceof RandomizableContainerBlockEntity container) return isProtected(container);
+        if (be instanceof DecoratedPotBlockEntity pot) return isProtected(pot);
         return false;
     }
 
@@ -108,6 +110,7 @@ public final class LootRules {
     @Nullable
     public static ResourceKey<LootTable> lootTableOf(@Nullable BlockEntity be) {
         if (be instanceof RandomizableContainerBlockEntity container) return container.getLootTable();
+        if (be instanceof DecoratedPotBlockEntity pot) return pot.getLootTable();
         return null;
     }
 
@@ -141,6 +144,16 @@ public final class LootRules {
         if (be instanceof DispenserBlockEntity) return be.getContainerSize() == 9 ? MenuKind.DISPENSER : MenuKind.NONE;
         if (be instanceof HopperBlockEntity) return be.getContainerSize() == 5 ? MenuKind.HOPPER : MenuKind.NONE;
         return chestKindForSize(be);
+    }
+
+    public static boolean isProtected(DecoratedPotBlockEntity pot) {
+        ResourceKey<LootTable> table = pot.getLootTable();
+        if (table == null) return false;
+        Level level = pot.getLevel();
+        if (level == null || level.isClientSide()) return false;
+        OwnLootConfig c = OwnLoot.config();
+        if (!c.enabled || !c.pots || isBlockedType(pot.getType())) return false;
+        return allowedIn(level, table);
     }
 
     private static boolean isBlockedType(BlockEntityType<?> type) {

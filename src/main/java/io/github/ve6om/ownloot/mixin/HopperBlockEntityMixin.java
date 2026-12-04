@@ -6,6 +6,7 @@ import net.minecraft.world.CompoundContainer;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.HopperBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
@@ -29,6 +30,7 @@ public abstract class HopperBlockEntityMixin {
     private static boolean ownloot$isLoot(Container container) {
         if (container instanceof RandomizableContainerBlockEntity be) return LootRules.isProtected(be);
         if (container instanceof ContainerEntity entity) return LootRules.isProtected(entity);
+        if (container instanceof DecoratedPotBlockEntity pot) return LootRules.isProtected(pot);
         // Double chests come back as a CompoundContainer of both halves.
         if (container instanceof CompoundContainer compound) {
             CompoundContainerAccessor halves = (CompoundContainerAccessor) compound;
