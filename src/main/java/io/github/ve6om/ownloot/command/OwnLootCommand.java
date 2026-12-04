@@ -10,7 +10,10 @@ import io.github.ve6om.ownloot.core.Compat;
 import io.github.ve6om.ownloot.core.LootHolder;
 import io.github.ve6om.ownloot.core.LootRules;
 import io.github.ve6om.ownloot.core.LootService;
+import io.github.ve6om.ownloot.core.LootStats;
 import io.github.ve6om.ownloot.core.PlayerLootStore;
+import io.github.ve6om.ownloot.mixin.ChunkMapAccessor;
+import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.GameProfileArgument;
@@ -18,20 +21,31 @@ import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ChunkHolder;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraft.world.level.storage.loot.LootTable;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 /**
  * /ownloot info [pos]            what a loot block is doing, and your own status
  * /ownloot reset [pos] [players] forget per-player loot so it rerolls on next open
+ * /ownloot stats                 loaded loot and counters since server start
  * /ownloot reload                reread config/ownloot.json
  */
 public final class OwnLootCommand {
@@ -59,6 +73,7 @@ public final class OwnLootCommand {
                                 .then(Commands.argument("players", GameProfileArgument.gameProfile())
                                         .executes(ctx -> reset(ctx, BlockPosArgument.getLoadedBlockPos(ctx, "pos"),
                                                 GameProfileArgument.getGameProfiles(ctx, "players"))))))
+                .then(Commands.literal("stats").executes(OwnLootCommand::stats))
                 .then(Commands.literal("reload")
                         .executes(ctx -> {
                             OwnLoot.reloadConfig();
@@ -126,5 +141,52 @@ public final class OwnLootCommand {
         int count = removed;
         source.sendSuccess(() -> Component.literal("Cleared loot for " + count + " player" + (count == 1 ? "" : "s") + " at " + pos.toShortString()), true);
         return count;
+    }
+
+    /** Walks loaded chunks once, on demand. Nothing is tracked in the background for this. */
+    private static int stats(CommandContext<CommandSourceStack> ctx) {
+        CommandSourceStack source = ctx.getSource();
+        int blocks = 0, entities = 0, copies = 0;
+        Set<UUID> looters = new HashSet<>();
+        for (ServerLevel level : source.getServer().getAllLevels()) {
+            for (ChunkHolder holder : ((ChunkMapAccessor) level.getChunkSource().chunkMap).ownloot$visibleChunks().values()) {
+                LevelChunk chunk = holder.getTickingChunk();
+                if (chunk == null) continue;
+                for (BlockEntity be : chunk.getBlockEntities().values()) {
+                    if (!(be instanceof LootHolder holderBe) || !LootRules.isProtectedBlock(be)) continue;
+                    blocks++;
+                    PlayerLootStore store = holderBe.ownloot$store();
+                    if (store != null) {
+                        copies += store.size();
+                        looters.addAll(store.players());
+                    }
+                }
+            }
+            for (Entity entity : level.getAllEntities()) {
+                if (!(entity instanceof ContainerEntity container) || !LootRules.isProtected(container)) continue;
+                entities++;
+                PlayerLootStore store = ((LootHolder) entity).ownloot$store();
+                if (store != null) {
+                    copies += store.size();
+                    looters.addAll(store.players());
+                }
+            }
+        }
+
+        List<Map.Entry<ResourceKey<LootTable>, Integer>> top = new ArrayList<>(LootStats.rollsByTable().entrySet());
+        top.sort(Map.Entry.<ResourceKey<LootTable>, Integer>comparingByValue().reversed());
+
+        StringBuilder sb = new StringBuilder("Own Loot stats\n");
+        sb.append(" loaded now: ").append(blocks).append(" loot blocks, ").append(entities).append(" loot minecarts/boats\n");
+        sb.append("   ").append(copies).append(" player copies held by ").append(looters.size()).append(" players\n");
+        sb.append(" since server start: ").append(LootStats.totalRolls()).append(" rolls, ")
+                .append(LootStats.blockedBreaks()).append(" breaks blocked, ")
+                .append(LootStats.confirmedBreaks()).append(" loot blocks destroyed");
+        for (int i = 0; i < Math.min(5, top.size()); i++) {
+            sb.append("\n   ").append(top.get(i).getValue()).append("x ").append(Compat.id(top.get(i).getKey()));
+        }
+        String text = sb.toString();
+        source.sendSuccess(() -> Component.literal(text).withStyle(ChatFormatting.GRAY), false);
+        return blocks + entities;
     }
 }

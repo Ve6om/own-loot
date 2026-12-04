@@ -195,6 +195,7 @@ public final class LootService {
         CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
         // Fill a bare wrapper so the owner gets marked dirty once instead of once per slot.
         lootTable.fill(new RollTarget(entry), params((ServerLevel) level, origin, player, null), rollSeed(level, seed, player, entry.rolledAt));
+        LootStats.rolled(table);
         owner.setChanged();
         return entry;
     }
@@ -207,6 +208,7 @@ public final class LootService {
                                                         ServerPlayer player, @Nullable /*? if >=26.1 {*//*net.minecraft.world.item.ItemInstance*//*?} else {*/ItemStack/*?}*/ tool) {
         LootTable lootTable = level.getServer().reloadableRegistries().getLootTable(table);
         CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
+        LootStats.rolled(table);
         return lootTable.getRandomItems(params(level, origin, player, tool), rollSeed(level, seed, player, level.getGameTime()));
     }
 
