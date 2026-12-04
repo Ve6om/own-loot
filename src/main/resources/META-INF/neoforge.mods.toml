@@ -1,4 +1,4 @@
-license = "MIT"
+license = "All Rights Reserved"
 
 modLoader = "javafml"
 loaderVersion = "[1,)"
@@ -7,7 +7,7 @@ loaderVersion = "[1,)"
 modId = "${id}"
 displayName = "${name}"
 version = "${version}"
-authors = "Apollo"
+authors = "Ve6om"
 description = "Server-side per-player loot for chests, barrels, shulkers and chest minecarts, with optional timed refresh. Vanilla clients need nothing."
 
 [[mixins]]

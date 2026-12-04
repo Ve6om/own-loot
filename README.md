@@ -85,3 +85,7 @@ Everything is vanilla mixins plus a two-line entrypoint per loader, so there is 
 - **Per-player data can still be copied server-side.** Creative pick-block with data and structure blocks copy a block's data, including its players' loot.
 - **Machines and other mods that break blocks directly bypass break protection.** Quarries and tree fellers, for example. Nothing drops and the loot is gone.
 - **Testing so far:** Fabric game tests with fake players on every supported version, and NeoForge server boots with the mixin audit. It still needs a play test with a real client.
+
+## License
+
+All rights reserved. You can use Own Loot on any server and include it in free modpacks, but don't re-upload or sell it. See [LICENSE](LICENSE) for the full terms.
