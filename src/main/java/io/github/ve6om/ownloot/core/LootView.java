@@ -22,7 +22,7 @@ public final class LootView implements Container {
         this.entry = entry;
     }
 
-    /** Position of the owning block entity, or null if it isn't a block. */
+    /** Position of the owning block entity, or null for minecarts. */
     @Nullable
     public BlockPos ownerPos() {
         return owner instanceof BlockEntity be ? be.getBlockPos() : null;

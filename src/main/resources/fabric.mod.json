@@ -3,7 +3,7 @@
   "id": "${id}",
   "version": "${version}",
   "name": "${name}",
-  "description": "Server-side per-player loot for chests, barrels and shulker boxes, with optional timed refresh. Vanilla clients need nothing.",
+  "description": "Server-side per-player loot for chests, barrels, shulkers and chest minecarts, with optional timed refresh. Vanilla clients need nothing.",
   "authors": ["Apollo"],
   "license": "MIT",
   "environment": "*",

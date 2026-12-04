@@ -10,12 +10,14 @@
     "ChunkBlockEntityInfoMixin",
     "CommandsMixin",
     "CompoundContainerAccessor",
+    "ContainerEntityMixin",
     "ContainerOpenersCounterMixin",
     "ExplosionDamageCalculatorMixin",
     "HopperBlockEntityMixin",
     "MinecraftServerMixin",
     "RandomizableContainerBlockEntityMixin",
-    "ServerPlayerGameModeMixin"
+    "ServerPlayerGameModeMixin",
+    "VehicleEntityMixin"
   ],
   "injectors": {
     "defaultRequire": 1

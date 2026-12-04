@@ -3,6 +3,9 @@ package io.github.ve6om.ownloot.core;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
+import net.minecraft.world.level.storage.loot.LootTable;
+import org.jetbrains.annotations.Nullable;
 
 /**
  * Small vanilla calls whose names or signatures changed between Minecraft versions.
@@ -10,6 +13,21 @@ import net.minecraft.server.level.ServerPlayer;
  */
 public final class Compat {
     private Compat() {}
+
+    @Nullable
+    public static ResourceKey<LootTable> lootTable(ContainerEntity container) {
+        //? if >=1.21.2 {
+        /*return container.getContainerLootTable();
+        *///?} else
+        return container.getLootTable();
+    }
+
+    public static long lootTableSeed(ContainerEntity container) {
+        //? if >=1.21.2 {
+        /*return container.getContainerLootTableSeed();
+        *///?} else
+        return container.getLootTableSeed();
+    }
 
     /** The id of a loot table key (location() was renamed identifier() in 1.21.11). */
     public static ResourceLocation id(ResourceKey<?> key) {

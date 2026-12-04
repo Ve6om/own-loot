@@ -10,6 +10,11 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.vehicle.AbstractMinecart;
+import net.minecraft.world.entity.vehicle.ContainerEntity;
+import net.minecraft.world.entity.vehicle.MinecartHopper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -38,6 +43,7 @@ public final class LootRules {
     public enum MenuKind { NONE, CHEST, SHULKER, DISPENSER, HOPPER }
 
     private static final Map<BlockEntityType<?>, MenuKind> BLOCK_ENTITY_KINDS = new ConcurrentHashMap<>();
+    private static final Map<EntityType<?>, MenuKind> ENTITY_KINDS = new ConcurrentHashMap<>();
     private static final Map<BlockEntityType<?>, Boolean> BLOCKED_TYPES = new ConcurrentHashMap<>();
     private static volatile Derived derived;
 
@@ -52,6 +58,7 @@ public final class LootRules {
 
     public static void invalidateCaches() {
         BLOCK_ENTITY_KINDS.clear();
+        ENTITY_KINDS.clear();
         BLOCKED_TYPES.clear();
         derived = null;
     }
@@ -144,6 +151,31 @@ public final class LootRules {
             BLOCKED_TYPES.put(type, blocked);
         }
         return blocked;
+    }
+
+    public static boolean isProtected(ContainerEntity container) {
+        ResourceKey<LootTable> table = Compat.lootTable(container);
+        if (table == null) return false;
+        Level level = container.level();
+        if (level.isClientSide()) return false;
+        OwnLootConfig c = OwnLoot.config();
+        if (!c.enabled) return false;
+        if (container instanceof AbstractMinecart ? !c.minecarts : !c.boats) return false;
+        if (menuKind(container) == MenuKind.NONE) return false;
+        return allowedIn(level, table);
+    }
+
+    public static MenuKind menuKind(ContainerEntity container) {
+        EntityType<?> type = ((Entity) container).getType();
+        MenuKind kind = ENTITY_KINDS.get(type);
+        if (kind == null) {
+            ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
+            if (isBlacklisted(id)) kind = MenuKind.NONE;
+            else if (container instanceof MinecartHopper) kind = container.getContainerSize() == 5 ? MenuKind.HOPPER : MenuKind.NONE;
+            else kind = chestKindForSize(container);
+            ENTITY_KINDS.put(type, kind);
+        }
+        return kind;
     }
 
     private static MenuKind chestKindForSize(Container container) {
