@@ -49,6 +49,9 @@ public final class OwnLootConfig {
     /** Chest boats with a loot table get per-player loot too. */
     public boolean boats = true;
 
+    /** Decorated pots (trial chambers): each player's hit drops their own loot; the pot stays. */
+    public boolean pots = true;
+
     /** Only handle containers from the "minecraft" namespace. */
     public boolean vanillaContainersOnly = false;
 
