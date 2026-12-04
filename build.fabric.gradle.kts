@@ -14,11 +14,23 @@ val requiredJava: JavaVersion = when {
     else -> JavaVersion.VERSION_1_8
 }
 
+fabricApi {
+    configureTests {
+        createSourceSet = true
+        modId = "${sc.properties["mod.id"]}-gametest"
+        enableGameTests = true
+        enableClientGameTests = false
+        eula = true
+    }
+}
+
 dependencies {
     minecraft("com.mojang:minecraft:${sc.current.version}")
     loomx.applyMojangMappings()
 
     modImplementation("net.fabricmc:fabric-loader:${sc.properties["deps.fabric_loader"]}")
+    // The mod itself needs no Fabric API; the game tests do.
+    "modGametestImplementation"("net.fabricmc.fabric-api:fabric-api:${sc.properties["deps.fabric_api"]}")
 }
 
 loom {

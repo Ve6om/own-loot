@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "ownloot-gametest",
+  "version": "1.0.0",
+  "name": "Own Loot game tests",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": ["io.github.ve6om.ownloot.test.OwnLootGameTests"]
+  },
+  "depends": {
+    "ownloot": "*",
+    "fabric-gametest-api-v1": "*"
+  }
+}
