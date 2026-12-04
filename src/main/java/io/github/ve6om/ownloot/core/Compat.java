@@ -1,7 +1,9 @@
 package io.github.ve6om.ownloot.core;
 
+import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.vehicle.ContainerEntity;
 import net.minecraft.world.level.storage.loot.LootTable;
@@ -51,5 +53,13 @@ public final class Compat {
         /*player.sendOverlayMessage(message);
         *///?} else
         player.displayClientMessage(message, true);
+    }
+
+    public static void particlesFor(ServerLevel level, ServerPlayer player, ParticleOptions particle,
+                                    double x, double y, double z, int count, double dx, double dy, double dz) {
+        //? if >=1.21.4 {
+        /*level.sendParticles(player, particle, false, false, x, y, z, count, dx, dy, dz, 0.0);
+        *///?} else
+        level.sendParticles(player, particle, false, x, y, z, count, dx, dy, dz, 0.0);
     }
 }

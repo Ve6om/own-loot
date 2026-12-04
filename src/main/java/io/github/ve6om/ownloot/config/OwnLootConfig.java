@@ -67,7 +67,20 @@ public final class OwnLootConfig {
     /** Dimension ids where loot stays vanilla (shared). */
     public List<String> dimensionBlacklist = new ArrayList<>();
 
+    /** Particles shown only to players who haven't looted a nearby container yet. */
+    public Indicator indicator = new Indicator();
+
     public enum BreakRule { SNEAK, OPS_ONLY, ANYONE }
+
+    public static final class Indicator {
+        public boolean enabled = true;
+        /** How often each player is checked. Players are spread across ticks. */
+        public int intervalTicks = 40;
+        /** Block radius around the player. */
+        public int radius = 16;
+        public String particle = "minecraft:happy_villager";
+        public int count = 3;
+    }
 
     public static OwnLootConfig load(Path file) {
         OwnLootConfig config = null;
@@ -98,6 +111,8 @@ public final class OwnLootConfig {
         if (c.containerBlacklist == null) c.containerBlacklist = new ArrayList<>();
         if (c.lootTableBlacklist == null) c.lootTableBlacklist = new ArrayList<>();
         if (c.dimensionBlacklist == null) c.dimensionBlacklist = new ArrayList<>();
+        if (c.indicator == null) c.indicator = new Indicator();
+        if (c.indicator.particle == null) c.indicator.particle = "minecraft:happy_villager";
         // A stray null in a hand-edited list would otherwise crash the first blacklist check.
         c.containerBlacklist.removeIf(java.util.Objects::isNull);
         c.lootTableBlacklist.removeIf(java.util.Objects::isNull);
@@ -105,6 +120,9 @@ public final class OwnLootConfig {
         c.refreshMinutesByDimension.values().removeIf(java.util.Objects::isNull);
         c.refreshMinutes = Math.max(0, c.refreshMinutes);
         c.breakConfirmSeconds = Math.max(0, Math.min(300, c.breakConfirmSeconds));
+        c.indicator.intervalTicks = Math.max(1, c.indicator.intervalTicks);
+        c.indicator.radius = Math.max(1, Math.min(64, c.indicator.radius));
+        c.indicator.count = Math.max(1, Math.min(20, c.indicator.count));
         return c;
     }
 }
