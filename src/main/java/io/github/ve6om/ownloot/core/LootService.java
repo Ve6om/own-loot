@@ -1,0 +1,164 @@
+package io.github.ve6om.ownloot.core;
+
+import net.minecraft.advancements.CriteriaTriggers;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.CompoundContainer;
+import net.minecraft.world.Container;
+import net.minecraft.world.ContainerHelper;
+import net.minecraft.world.MenuProvider;
+import net.minecraft.world.entity.player.Inventory;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.inventory.AbstractContainerMenu;
+import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.DispenserMenu;
+import net.minecraft.world.inventory.HopperMenu;
+import net.minecraft.world.inventory.MenuType;
+import net.minecraft.world.inventory.ShulkerBoxMenu;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
+import net.minecraft.world.level.storage.loot.LootParams;
+import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParamSets;
+import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
+import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
+
+import java.util.UUID;
+
+/** Opening, rolling and refreshing per-player loot. Only runs when a player interacts. */
+public final class LootService {
+    private LootService() {}
+
+    /** Called instead of the vanilla menu for a protected single block container. */
+    @Nullable
+    public static AbstractContainerMenu openBlock(RandomizableContainerBlockEntity be, int id, Inventory inventory, ServerPlayer player) {
+        return buildMenu(LootRules.menuKind(be), id, inventory, viewFor(be, player));
+    }
+
+    public static LootView viewFor(RandomizableContainerBlockEntity be, ServerPlayer player) {
+        PlayerLootStore store = ((LootHolder) be).ownloot$getOrCreateStore();
+        PlayerLootStore.Entry entry = entryFor(store, be, be.getLevel(), be.getLootTable(), be.getLootTableSeed(),
+                Vec3.atCenterOf(be.getBlockPos()), player, be.getContainerSize());
+        return new LootView(be, entry);
+    }
+
+    @Nullable
+    private static AbstractContainerMenu buildMenu(LootRules.MenuKind kind, int id, Inventory inventory, Container view) {
+        return switch (kind) {
+            case SHULKER -> new ShulkerBoxMenu(id, inventory, view);
+            case DISPENSER -> new DispenserMenu(id, inventory, view);
+            case HOPPER -> new HopperMenu(id, inventory, view);
+            case CHEST -> {
+                int rows = view.getContainerSize() / 9;
+                MenuType<?> type = switch (rows) {
+                    case 1 -> MenuType.GENERIC_9x1;
+                    case 2 -> MenuType.GENERIC_9x2;
+                    case 3 -> MenuType.GENERIC_9x3;
+                    case 4 -> MenuType.GENERIC_9x4;
+                    case 5 -> MenuType.GENERIC_9x5;
+                    default -> MenuType.GENERIC_9x6;
+                };
+                yield new ChestMenu(type, id, inventory, view, rows);
+            }
+            case NONE -> null;
+        };
+    }
+
+    /**
+     * Menu provider for a double chest where at least one half is protected. Protected halves
+     * show the player's copy; an unprotected half shows the real chest, as in vanilla.
+     */
+    public static MenuProvider doubleChestProvider(ChestBlockEntity first, ChestBlockEntity second) {
+        return new MenuProvider() {
+            @Override
+            public Component getDisplayName() {
+                if (first.hasCustomName()) return first.getDisplayName();
+                return second.hasCustomName() ? second.getDisplayName() : Component.translatable("container.chestDouble");
+            }
+
+            @Nullable
+            @Override
+            public AbstractContainerMenu createMenu(int id, Inventory inventory, Player player) {
+                if (!(player instanceof ServerPlayer serverPlayer) || !first.canOpen(player) || !second.canOpen(player)) {
+                    return null;
+                }
+                return ChestMenu.sixRows(id, inventory, new CompoundContainer(halfFor(first, serverPlayer), halfFor(second, serverPlayer)));
+            }
+        };
+    }
+
+    private static Container halfFor(ChestBlockEntity chest, ServerPlayer player) {
+        if (LootRules.isProtected(chest)) return viewFor(chest, player);
+        chest.unpackLootTable(player);
+        return chest;
+    }
+
+    private static PlayerLootStore.Entry entryFor(PlayerLootStore store, Container owner, Level level, ResourceKey<LootTable> table,
+                                                  long seed, Vec3 origin, ServerPlayer player, int size) {
+        UUID uuid = player.getUUID();
+        PlayerLootStore.Entry entry = store.get(uuid);
+        if (entry != null && entry.items.size() == size && !isDue(entry, level, level.getGameTime())) {
+            return entry; // already looted and not due for a refresh: same copy as before
+        }
+        // First open, refresh due, or the container changed size (mod update): new roll.
+        entry = store.create(uuid, size);
+        entry.rolledAt = level.getGameTime();
+        LootTable lootTable = ((ServerLevel) level).getServer().reloadableRegistries().getLootTable(table);
+        CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
+        // Fill a bare wrapper so the owner gets marked dirty once instead of once per slot.
+        lootTable.fill(new RollTarget(entry), params((ServerLevel) level, origin, player), rollSeed(level, seed, player, entry.rolledAt));
+        owner.setChanged();
+        return entry;
+    }
+
+    /** Same parameters vanilla uses, so loot tables (and mods' loot modifiers) see what they expect. */
+    private static LootParams params(ServerLevel level, Vec3 origin, ServerPlayer player) {
+        return new LootParams.Builder(level)
+                .withParameter(LootContextParams.ORIGIN, origin)
+                .withLuck(player.getLuck())
+                .withParameter(LootContextParams.THIS_ENTITY, player)
+                .create(LootContextParamSets.CHEST);
+    }
+
+    private static boolean isDue(PlayerLootStore.Entry entry, Level level, long now) {
+        long refresh = LootRules.refreshTicks(level);
+        return refresh > 0 && now - entry.rolledAt >= refresh;
+    }
+
+    /** Ticks until this player's copy rerolls, -1 if it never does or they have none. */
+    public static long ticksUntilRefresh(LootHolder holder, Level level, UUID player) {
+        PlayerLootStore store = holder.ownloot$store();
+        PlayerLootStore.Entry entry = store == null ? null : store.get(player);
+        long refresh = LootRules.refreshTicks(level);
+        if (entry == null || refresh <= 0) return -1;
+        return Math.max(0, entry.rolledAt + refresh - level.getGameTime());
+    }
+
+    /** Vanilla's seed when the structure gave none; otherwise different per player and per roll. */
+    private static long rollSeed(Level level, long seed, ServerPlayer player, long rolledAt) {
+        if (seed == 0L) return level.getRandom().nextLong();
+        UUID id = player.getUUID();
+        long h = seed ^ id.getMostSignificantBits() ^ Long.rotateLeft(id.getLeastSignificantBits(), 32) ^ (rolledAt * 0x9E3779B97F4A7C15L);
+        h = (h ^ (h >>> 30)) * 0xBF58476D1CE4E5B9L;
+        h = (h ^ (h >>> 27)) * 0x94D049BB133111EBL;
+        return h ^ (h >>> 31);
+    }
+
+    /** Bare container around an entry, only used while rolling. */
+    private record RollTarget(PlayerLootStore.Entry entry) implements Container {
+        @Override public int getContainerSize() { return entry.items.size(); }
+        @Override public boolean isEmpty() { return entry.items.stream().allMatch(ItemStack::isEmpty); }
+        @Override public ItemStack getItem(int slot) { return entry.items.get(slot); }
+        @Override public ItemStack removeItem(int slot, int amount) { return ContainerHelper.removeItem(entry.items, slot, amount); }
+        @Override public ItemStack removeItemNoUpdate(int slot) { return ContainerHelper.takeItem(entry.items, slot); }
+        @Override public void setItem(int slot, ItemStack stack) { entry.items.set(slot, stack); }
+        @Override public void setChanged() {}
+        @Override public boolean stillValid(Player player) { return true; }
+        @Override public void clearContent() { entry.items.clear(); }
+    }
+}

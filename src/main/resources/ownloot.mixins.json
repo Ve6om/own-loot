@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.ve6om.ownloot.mixin",
+  "compatibilityLevel": "${java}",
+  "mixins": [
+    "BaseContainerBlockEntityMixin",
+    "BlockEntityDataPacketMixin",
+    "ChestBlockMixin",
+    "ChunkBlockEntityInfoMixin",
+    "CommandsMixin",
+    "CompoundContainerAccessor",
+    "ContainerOpenersCounterMixin",
+    "ExplosionDamageCalculatorMixin",
+    "HopperBlockEntityMixin",
+    "MinecraftServerMixin",
+    "RandomizableContainerBlockEntityMixin",
+    "ServerPlayerGameModeMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

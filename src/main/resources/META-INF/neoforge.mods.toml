@@ -1,0 +1,29 @@
+license = "MIT"
+
+modLoader = "javafml"
+loaderVersion = "[1,)"
+
+[[mods]]
+modId = "${id}"
+displayName = "${name}"
+version = "${version}"
+authors = "Apollo"
+description = "Server-side per-player loot for chests, barrels and shulker boxes, with optional timed refresh. Vanilla clients need nothing."
+
+[[mixins]]
+config = "ownloot.mixins.json"
+
+[[dependencies.${id}]]
+modId = "minecraft"
+type = "required"
+versionRange = "${minecraft}"
+ordering = "NONE"
+side = "BOTH"
+
+[[dependencies.${id}]]
+modId = "lootr"
+type = "incompatible"
+reason = "Own Loot and Lootr do the same job; install only one."
+versionRange = "*"
+ordering = "NONE"
+side = "BOTH"
