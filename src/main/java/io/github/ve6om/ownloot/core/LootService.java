@@ -227,6 +227,14 @@ public final class LootService {
         return refresh > 0 && now - entry.rolledAt >= refresh;
     }
 
+    /** True when the player already has an up-to-date copy here (nothing new to collect). */
+    public static boolean hasCurrentLoot(LootHolder holder, Level level, UUID player) {
+        PlayerLootStore store = holder.ownloot$store();
+        if (store == null) return false;
+        PlayerLootStore.Entry entry = store.get(player);
+        return entry != null && !isDue(entry, level, level.getGameTime());
+    }
+
     /** Ticks until this player's copy rerolls, -1 if it never does or they have none. */
     public static long ticksUntilRefresh(LootHolder holder, Level level, UUID player) {
         PlayerLootStore store = holder.ownloot$store();

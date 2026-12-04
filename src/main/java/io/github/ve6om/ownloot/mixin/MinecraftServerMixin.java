@@ -1,6 +1,7 @@
 package io.github.ve6om.ownloot.mixin;
 
 import io.github.ve6om.ownloot.OwnLoot;
+import io.github.ve6om.ownloot.core.LootIndicator;
 import net.minecraft.server.MinecraftServer;
 import org.spongepowered.asm.mixin.MixinEnvironment;
 import org.spongepowered.asm.mixin.Mixin;
@@ -25,5 +26,6 @@ public abstract class MinecraftServerMixin {
             MixinEnvironment.getCurrentEnvironment().audit();
             OwnLoot.LOGGER.info("Mixin audit finished: every mixin target loaded");
         }
+        LootIndicator.tick((MinecraftServer) (Object) this);
     }
 }
