@@ -1,5 +1,6 @@
 package io.github.ve6om.ownloot.core;
 
+import io.github.ve6om.ownloot.mixin.BrushableBlockEntityAccessor;
 import it.unimi.dsi.fastutil.objects.ObjectArrayList;
 import net.minecraft.advancements.CriteriaTriggers;
 import net.minecraft.core.BlockPos;
@@ -26,6 +27,7 @@ import net.minecraft.world.inventory.ShulkerBoxMenu;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
@@ -136,6 +138,44 @@ public final class LootService {
         return true;
     }
 
+    /**
+     * Runs on every brush stroke instead of vanilla's one-time roll. The item in the block is
+     * this player's own find, or nothing if they already dug theirs up. It only counts as
+     * found once they finish brushing (see {@link #finishBrushing}), so walking away halfway
+     * doesn't hand their item to the next player and leave them with nothing.
+     *
+     * @param brush the brush, passed to the loot table as the tool on 1.21.2+ like vanilla does
+     */
+    public static void rollBrushable(BrushableBlockEntity be, ServerPlayer player, @Nullable /*? if >=26.1 {*//*net.minecraft.world.item.ItemInstance*//*?} else {*/ItemStack/*?}*/ brush) {
+        BrushableBlockEntityAccessor access = (BrushableBlockEntityAccessor) be;
+        BrushFinder pending = (BrushFinder) be;
+        UUID id = player.getUUID();
+        if (id.equals(pending.ownloot$finder())) return; // still brushing out their own item
+
+        // Anything left over is someone else's unfinished find. They never got it, so it
+        // goes away and they roll again next time.
+        access.ownloot$setItem(ItemStack.EMPTY);
+        pending.ownloot$setFinder(null);
+
+        ServerLevel level = (ServerLevel) be.getLevel();
+        if (hasUpToDate(((LootHolder) be).ownloot$getOrCreateStore(), level, id, 0)) return;
+        ObjectArrayList<ItemStack> items = rollItems(level, access.ownloot$getLootTable(), access.ownloot$getLootTableSeed(),
+                Vec3.atCenterOf(be.getBlockPos()), player, brush);
+        access.ownloot$setItem(items.isEmpty() ? ItemStack.EMPTY : items.get(0));
+        pending.ownloot$setFinder(id);
+        be.setChanged();
+    }
+
+    /** Brushing finished and the item dropped: now it counts as that player's find. */
+    public static void finishBrushing(BrushableBlockEntity be) {
+        BrushFinder pending = (BrushFinder) be;
+        UUID finder = pending.ownloot$finder();
+        if (finder == null) return;
+        ((LootHolder) be).ownloot$getOrCreateStore().create(finder, 0).rolledAt = be.getLevel().getGameTime();
+        pending.ownloot$setFinder(null);
+        be.setChanged();
+    }
+
     private static boolean hasUpToDate(PlayerLootStore store, Level level, UUID player, int size) {
         PlayerLootStore.Entry entry = store.get(player);
         return entry != null && entry.items.size() == size && !isDue(entry, level, level.getGameTime());
@@ -154,24 +194,32 @@ public final class LootService {
         LootTable lootTable = ((ServerLevel) level).getServer().reloadableRegistries().getLootTable(table);
         CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
         // Fill a bare wrapper so the owner gets marked dirty once instead of once per slot.
-        lootTable.fill(new RollTarget(entry), params((ServerLevel) level, origin, player), rollSeed(level, seed, player, entry.rolledAt));
+        lootTable.fill(new RollTarget(entry), params((ServerLevel) level, origin, player, null), rollSeed(level, seed, player, entry.rolledAt));
         owner.setChanged();
         return entry;
     }
 
     private static ObjectArrayList<ItemStack> rollItems(ServerLevel level, ResourceKey<LootTable> table, long seed, Vec3 origin, ServerPlayer player) {
+        return rollItems(level, table, seed, origin, player, null);
+    }
+
+    private static ObjectArrayList<ItemStack> rollItems(ServerLevel level, ResourceKey<LootTable> table, long seed, Vec3 origin,
+                                                        ServerPlayer player, @Nullable /*? if >=26.1 {*//*net.minecraft.world.item.ItemInstance*//*?} else {*/ItemStack/*?}*/ tool) {
         LootTable lootTable = level.getServer().reloadableRegistries().getLootTable(table);
         CriteriaTriggers.GENERATE_LOOT.trigger(player, table);
-        return lootTable.getRandomItems(params(level, origin, player), rollSeed(level, seed, player, level.getGameTime()));
+        return lootTable.getRandomItems(params(level, origin, player, tool), rollSeed(level, seed, player, level.getGameTime()));
     }
 
     /** Same parameters vanilla uses, so loot tables (and mods' loot modifiers) see what they expect. */
-    private static LootParams params(ServerLevel level, Vec3 origin, ServerPlayer player) {
-        return new LootParams.Builder(level)
+    private static LootParams params(ServerLevel level, Vec3 origin, ServerPlayer player, @Nullable /*? if >=26.1 {*//*net.minecraft.world.item.ItemInstance*//*?} else {*/ItemStack/*?}*/ tool) {
+        LootParams.Builder builder = new LootParams.Builder(level)
                 .withParameter(LootContextParams.ORIGIN, origin)
                 .withLuck(player.getLuck())
-                .withParameter(LootContextParams.THIS_ENTITY, player)
-                .create(LootContextParamSets.CHEST);
+                .withParameter(LootContextParams.THIS_ENTITY, player);
+        //? if >=1.21.2 {
+        /*if (tool != null) return builder.withParameter(LootContextParams.TOOL, tool).create(LootContextParamSets.ARCHAEOLOGY);
+        *///?}
+        return builder.create(LootContextParamSets.CHEST);
     }
 
     private static boolean isDue(PlayerLootStore.Entry entry, Level level, long now) {

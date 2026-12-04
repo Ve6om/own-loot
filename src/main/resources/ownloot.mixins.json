@@ -6,6 +6,8 @@
   "mixins": [
     "BaseContainerBlockEntityMixin",
     "BlockEntityDataPacketMixin",
+    "BrushableBlockEntityAccessor",
+    "BrushableBlockEntityMixin",
     "ChestBlockMixin",
     "ChunkBlockEntityInfoMixin",
     "CommandsMixin",
