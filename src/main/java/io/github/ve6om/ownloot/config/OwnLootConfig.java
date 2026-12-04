@@ -34,6 +34,12 @@ public final class OwnLootConfig {
     /** Who may break a loot container: SNEAK (anyone, while sneaking), OPS_ONLY, or ANYONE. */
     public BreakRule breakProtection = BreakRule.SNEAK;
 
+    /**
+     * Seconds to confirm a break: the first sneak-break only warns (saying how many players'
+     * loot is inside), a second one within this window really breaks it. 0 = no confirmation.
+     */
+    public int breakConfirmSeconds = 10;
+
     /** Loot containers resist explosions, so a creeper can't wipe everyone's loot. */
     public boolean explosionProof = true;
 
@@ -92,6 +98,7 @@ public final class OwnLootConfig {
         c.dimensionBlacklist.removeIf(java.util.Objects::isNull);
         c.refreshMinutesByDimension.values().removeIf(java.util.Objects::isNull);
         c.refreshMinutes = Math.max(0, c.refreshMinutes);
+        c.breakConfirmSeconds = Math.max(0, Math.min(300, c.breakConfirmSeconds));
         return c;
     }
 }
