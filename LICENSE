@@ -1,21 +1,39 @@
-MIT License
+Own Loot
+Copyright (c) 2026 Ve6om
+All rights reserved.
 
-Copyright (c) 2026 Apollo
+The source code is public so people can read it, report bugs and send fixes.
+That doesn't make it free to redistribute. These are the terms.
 
-Permission is hereby granted, free of charge, to any person obtaining a copy
-of this software and associated documentation files (the "Software"), to deal
-in the Software without restriction, including without limitation the rights
-to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-copies of the Software, and to permit persons to whom the Software is
-furnished to do so, subject to the following conditions:
+You may:
 
-The above copyright notice and this permission notice shall be included in all
-copies or substantial portions of the Software.
+1. Use Own Loot on any server or in any singleplayer world, including servers
+   that take donations or sell ranks or other perks.
+2. Include unmodified Own Loot jars in modpacks, public or private, as long as
+   the modpack itself is free to download.
+3. Read, fork and modify the source code to contribute changes back to this
+   project (for example through pull requests), or for your own private use.
+4. Build the mod from source for your own private use.
+
+You may not, without written permission from the copyright holder:
+
+1. Re-upload or redistribute Own Loot jars, modified or not, anywhere outside
+   a modpack as described above. The official downloads are the Modrinth page
+   and this repository's GitHub releases.
+2. Sell Own Loot, its source code or a modified version of it, or put any of
+   them behind a paywall.
+3. Publish a fork or modified version as a separate mod or project.
+4. Claim Own Loot or any part of its code as your own work.
+
+Contributions submitted to this repository may be included in Own Loot and
+distributed under these terms.
 
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
-AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
-SOFTWARE.
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS
+FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR
+COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY, WHETHER
+IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM, OUT OF OR IN
+CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE SOFTWARE.
+
+Version 0.1.0 was briefly published under the MIT License before these terms
+were adopted. Everything after that is covered by this license only.
