@@ -5,6 +5,7 @@ import io.github.ve6om.ownloot.config.OwnLootConfig;
 import io.github.ve6om.ownloot.core.Compat;
 import io.github.ve6om.ownloot.core.LootHolder;
 import io.github.ve6om.ownloot.core.LootRules;
+import io.github.ve6om.ownloot.core.LootStats;
 import io.github.ve6om.ownloot.core.PlayerLootStore;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
@@ -47,6 +48,7 @@ public abstract class VehicleEntityMixin {
                     store == null ? 0 : store.size(), container instanceof AbstractMinecart ? "minecart" : "boat");
             if (denial != null) {
                 Compat.actionBar(player, denial);
+                LootStats.blockedBreak();
                 cir.setReturnValue(false);
             }
         }

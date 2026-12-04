@@ -10,6 +10,7 @@
     "BrushableBlockEntityMixin",
     "ChestBlockMixin",
     "ChunkBlockEntityInfoMixin",
+    "ChunkMapAccessor",
     "CommandsMixin",
     "CompoundContainerAccessor",
     "ContainerEntityMixin",

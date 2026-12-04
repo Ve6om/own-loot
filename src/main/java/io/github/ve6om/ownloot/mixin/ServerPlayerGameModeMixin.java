@@ -4,6 +4,7 @@ import io.github.ve6om.ownloot.core.Compat;
 import io.github.ve6om.ownloot.core.LootHolder;
 import io.github.ve6om.ownloot.core.LootRules;
 import io.github.ve6om.ownloot.core.LootService;
+import io.github.ve6om.ownloot.core.LootStats;
 import io.github.ve6om.ownloot.core.PlayerLootStore;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
@@ -58,6 +59,7 @@ public abstract class ServerPlayerGameModeMixin {
                 denial = Component.literal("You already have your loot from this pot.").withStyle(ChatFormatting.GRAY);
             }
             Compat.actionBar(player, denial);
+            LootStats.blockedBreak();
             ownloot$refuse(be, cir);
         }
     }
@@ -77,6 +79,7 @@ public abstract class ServerPlayerGameModeMixin {
         else if (be instanceof BrushableBlockEntity brushable) ((BrushableBlockEntityAccessor) brushable).ownloot$setLootTable(null);
         PlayerLootStore store = ((LootHolder) be).ownloot$store();
         if (store != null) store.clear();
+        LootStats.confirmedBreak();
     }
 
     /**
