@@ -1,0 +1,77 @@
+plugins {
+    id 'java'
+    id 'com.gtnewhorizons.retrofuturagradle' version '1.4.9'
+}
+
+version = "${mod_version}+1.12.2"
+group = 'io.github.ve6om.ownloot'
+
+base {
+    archivesName = 'ownloot-forge'
+}
+
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(8)
+        vendor = JvmVendorSpec.AZUL
+    }
+}
+
+tasks.withType(JavaCompile).configureEach {
+    options.encoding = 'UTF-8'
+}
+
+final String loadingPlugin = 'io.github.ve6om.ownloot.OwnLootLoadingPlugin'
+
+minecraft {
+    mcVersion = '1.12.2'
+    username = 'Developer'
+    extraRunJvmArguments.addAll([
+            "-Dfml.coreMods.load=${loadingPlugin}".toString(),
+            '-Dmixin.debug.export=true',
+            '-Downloot.auditMixins=true'
+    ])
+}
+
+repositories {
+    maven {
+        name = 'CleanroomMC'
+        url = 'https://maven.cleanroommc.com'
+    }
+    mavenCentral()
+}
+
+dependencies {
+    annotationProcessor 'org.ow2.asm:asm-debug-all:5.2'
+    annotationProcessor 'com.google.guava:guava:30.0-jre'
+    annotationProcessor 'com.google.code.gson:gson:2.8.9'
+
+    // MixinBooter loads our vanilla mixins. Server owners install it alongside Own Loot.
+    String mixinBooter = modUtils.enableMixins('zone.rong:mixinbooter:9.1', 'mixins.ownloot.refmap.json')
+    implementation(mixinBooter) {
+        transitive = false
+    }
+    annotationProcessor(mixinBooter) {
+        transitive = false
+    }
+}
+
+processResources {
+    inputs.property 'version', mod_version
+    filesMatching('mcmod.info') {
+        expand 'version': mod_version
+    }
+}
+
+jar {
+    manifest {
+        attributes(
+                'FMLCorePlugin': loadingPlugin,
+                'FMLCorePluginContainsFMLMod': true,
+                'ForceLoadAsMod': true
+        )
+    }
+    from('LICENSE') {
+        rename { "${it}_ownloot" }
+    }
+}
