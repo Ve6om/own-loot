@@ -1,0 +1,23 @@
+{
+  "required": true,
+  "minVersion": "0.8",
+  "package": "io.github.ve6om.ownloot.mixin",
+  "refmap": "mixins.ownloot.refmap.json",
+  "compatibilityLevel": "JAVA_8",
+  "mixins": [
+    "EntityMinecartContainerAccessor",
+    "EntityMinecartContainerMixin",
+    "EntityMinecartMixin",
+    "EntityPlayerMPMixin",
+    "InventoryLargeChestAccessor",
+    "SPacketChunkDataMixin",
+    "SPacketUpdateTileEntityMixin",
+    "TileEntityChestMixin",
+    "TileEntityLockableLootAccessor",
+    "TileEntityLockableLootMixin",
+    "TileEntityMixin"
+  ],
+  "injectors": {
+    "defaultRequire": 1
+  }
+}

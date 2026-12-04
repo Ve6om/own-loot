@@ -1,7 +1,6 @@
 package io.github.ve6om.ownloot.core;
 
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.storage.loot.LootTable;
+import net.minecraft.util.ResourceLocation;
 
 import java.util.HashMap;
 import java.util.Map;
@@ -13,12 +12,12 @@ import java.util.Map;
 public final class LootStats {
     private LootStats() {}
 
-    private static final Map<ResourceKey<LootTable>, Integer> ROLLS = new HashMap<>();
+    private static final Map<ResourceLocation, Integer> ROLLS = new HashMap<>();
     private static long totalRolls;
     private static long blockedBreaks;
     private static long confirmedBreaks;
 
-    public static void rolled(ResourceKey<LootTable> table) {
+    public static void rolled(ResourceLocation table) {
         totalRolls++;
         ROLLS.merge(table, 1, Integer::sum);
     }
@@ -35,7 +34,7 @@ public final class LootStats {
     public static long blockedBreaks() { return blockedBreaks; }
     public static long confirmedBreaks() { return confirmedBreaks; }
 
-    public static Map<ResourceKey<LootTable>, Integer> rollsByTable() {
+    public static Map<ResourceLocation, Integer> rollsByTable() {
         return ROLLS;
     }
 

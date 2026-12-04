@@ -1,0 +1,15 @@
+[
+  {
+    "modid": "ownloot",
+    "name": "Own Loot",
+    "description": "Server-side per-player loot for chests, dispensers, hoppers, shulker boxes and chest minecarts, with optional timed refresh. Vanilla clients need nothing.",
+    "version": "${version}",
+    "mcversion": "1.12.2",
+    "url": "https://github.com/Ve6om/own-loot",
+    "authorList": ["Ve6om"],
+    "credits": "",
+    "logoFile": "",
+    "screenshots": [],
+    "dependencies": ["mixinbooter"]
+  }
+]

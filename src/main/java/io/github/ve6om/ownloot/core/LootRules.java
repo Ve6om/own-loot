@@ -2,33 +2,23 @@ package io.github.ve6om.ownloot.core;
 
 import io.github.ve6om.ownloot.OwnLoot;
 import io.github.ve6om.ownloot.config.OwnLootConfig;
-import io.github.ve6om.ownloot.mixin.BrushableBlockEntityAccessor;
-import net.minecraft.ChatFormatting;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.core.registries.Registries;
-import net.minecraft.network.chat.Component;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.Container;
-import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.vehicle.AbstractMinecart;
-import net.minecraft.world.entity.vehicle.ContainerEntity;
-import net.minecraft.world.entity.vehicle.MinecartHopper;
-import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.entity.BlockEntity;
-import net.minecraft.world.level.block.entity.BlockEntityType;
-import net.minecraft.world.level.block.entity.BrushableBlockEntity;
-import net.minecraft.world.level.block.entity.CrafterBlockEntity;
-import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
-import net.minecraft.world.level.block.entity.DispenserBlockEntity;
-import net.minecraft.world.level.block.entity.HopperBlockEntity;
-import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
-import net.minecraft.world.level.block.entity.ShulkerBoxBlockEntity;
-import net.minecraft.world.level.storage.loot.LootTable;
-import org.jetbrains.annotations.Nullable;
+import net.minecraft.entity.EntityList;
+import net.minecraft.entity.item.EntityMinecartContainer;
+import net.minecraft.entity.item.EntityMinecartHopper;
+import net.minecraft.entity.player.EntityPlayerMP;
+import net.minecraft.inventory.IInventory;
+import net.minecraft.tileentity.TileEntity;
+import net.minecraft.tileentity.TileEntityDispenser;
+import net.minecraft.tileentity.TileEntityHopper;
+import net.minecraft.tileentity.TileEntityLockableLoot;
+import net.minecraft.tileentity.TileEntityShulkerBox;
+import net.minecraft.util.ResourceLocation;
+import net.minecraft.util.text.ITextComponent;
+import net.minecraft.util.text.TextComponentString;
+import net.minecraft.util.text.TextFormatting;
+import net.minecraft.world.World;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Map;
@@ -45,24 +35,20 @@ public final class LootRules {
     /** Which vanilla screen a player's copy is shown in. */
     public enum MenuKind { NONE, CHEST, SHULKER, DISPENSER, HOPPER }
 
-    private static final Map<BlockEntityType<?>, MenuKind> BLOCK_ENTITY_KINDS = new ConcurrentHashMap<>();
-    private static final Map<EntityType<?>, MenuKind> ENTITY_KINDS = new ConcurrentHashMap<>();
-    private static final Map<BlockEntityType<?>, Boolean> BLOCKED_TYPES = new ConcurrentHashMap<>();
+    private static final Map<Class<?>, MenuKind> KINDS = new ConcurrentHashMap<>();
     private static volatile Derived derived;
 
-    /** Config-derived lookups, rebuilt after a reload. */
-    private record Derived(
-            Set<ResourceKey<Level>> blockedDimensions,
-            Map<ResourceKey<Level>, Long> refreshTicksByDimension,
-            long defaultRefreshTicks,
-            Set<ResourceLocation> blockedTables,
-            Set<String> blockedTableNamespaces
-    ) {}
+    /** Config-derived lookups, rebuilt after a reload. Dimensions are matched by name or id. */
+    private static final class Derived {
+        final Set<String> blockedDimensions = new HashSet<>();
+        final Map<String, Long> refreshTicksByDimension = new HashMap<>();
+        final Set<String> blockedTables = new HashSet<>();
+        final Set<String> blockedTableNamespaces = new HashSet<>();
+        long defaultRefreshTicks;
+    }
 
     public static void invalidateCaches() {
-        BLOCK_ENTITY_KINDS.clear();
-        ENTITY_KINDS.clear();
-        BLOCKED_TYPES.clear();
+        KINDS.clear();
         derived = null;
     }
 
@@ -76,137 +62,80 @@ public final class LootRules {
     }
 
     private static Derived derive(OwnLootConfig c) {
-        Set<ResourceKey<Level>> dims = new HashSet<>();
-        for (String id : c.dimensionBlacklist) {
-            ResourceLocation rl = ResourceLocation.tryParse(id);
-            if (rl != null) dims.add(ResourceKey.create(Registries.DIMENSION, rl));
-        }
-        Map<ResourceKey<Level>, Long> refresh = new HashMap<>();
+        Derived d = new Derived();
+        for (String id : c.dimensionBlacklist) d.blockedDimensions.add(dimensionKey(id));
         for (Map.Entry<String, Integer> e : c.refreshMinutesByDimension.entrySet()) {
-            ResourceLocation rl = ResourceLocation.tryParse(e.getKey());
-            if (rl != null && e.getValue() != null) {
-                refresh.put(ResourceKey.create(Registries.DIMENSION, rl), Math.max(0, e.getValue()) * 1200L);
-            }
+            d.refreshTicksByDimension.put(dimensionKey(e.getKey()), Math.max(0, e.getValue()) * 1200L);
         }
-        Set<ResourceLocation> tables = new HashSet<>();
-        Set<String> tableNamespaces = new HashSet<>();
         for (String id : c.lootTableBlacklist) {
-            if (id.endsWith(":*")) {
-                tableNamespaces.add(id.substring(0, id.length() - 2));
-            } else {
-                ResourceLocation rl = ResourceLocation.tryParse(id);
-                if (rl != null) tables.add(rl);
-            }
+            if (id.endsWith(":*")) d.blockedTableNamespaces.add(id.substring(0, id.length() - 2));
+            else d.blockedTables.add(new ResourceLocation(id).toString());
         }
-        return new Derived(Set.copyOf(dims), Map.copyOf(refresh), c.refreshMinutes * 1200L, Set.copyOf(tables), Set.copyOf(tableNamespaces));
+        d.defaultRefreshTicks = c.refreshMinutes * 1200L;
+        return d;
     }
 
-    /** Any per-player loot block: container, decorated pot or suspicious sand/gravel. */
-    public static boolean isProtectedBlock(@Nullable BlockEntity be) {
-        if (be instanceof RandomizableContainerBlockEntity container) return isProtected(container);
-        if (be instanceof DecoratedPotBlockEntity pot) return isProtected(pot);
-        if (be instanceof BrushableBlockEntity brushable) return isProtected(brushable);
-        return false;
+    /** "minecraft:the_nether" and "the_nether" mean the same dimension; numeric ids stay as they are. */
+    private static String dimensionKey(String id) {
+        return id.startsWith("minecraft:") ? id.substring("minecraft:".length()) : id;
     }
 
-    /** The loot table a per-player block still carries, or null. */
-    @Nullable
-    public static ResourceKey<LootTable> lootTableOf(@Nullable BlockEntity be) {
-        if (be instanceof RandomizableContainerBlockEntity container) return container.getLootTable();
-        if (be instanceof DecoratedPotBlockEntity pot) return pot.getLootTable();
-        if (be instanceof BrushableBlockEntity brushable) return ((BrushableBlockEntityAccessor) brushable).ownloot$getLootTable();
-        return null;
+    private static String dimensionName(World world) {
+        return world.provider.getDimensionType().getName();
+    }
+
+    private static String dimensionNumber(World world) {
+        return Integer.toString(world.provider.getDimension());
+    }
+
+    /** Any per-player loot block. */
+    public static boolean isProtectedBlock(@Nullable TileEntity te) {
+        return te instanceof TileEntityLockableLoot && isProtected((TileEntityLockableLoot) te);
     }
 
     /**
      * True when this container still has an unrolled loot table and should hand out
      * per-player copies instead of filling itself.
      */
-    public static boolean isProtected(RandomizableContainerBlockEntity be) {
-        ResourceKey<LootTable> table = be.getLootTable();
+    public static boolean isProtected(TileEntityLockableLoot te) {
+        ResourceLocation table = te.getLootTable();
         if (table == null) return false;
-        Level level = be.getLevel();
-        if (level == null || level.isClientSide()) return false;
+        World world = te.getWorld();
+        if (world == null || world.isRemote) return false;
         if (!OwnLoot.config().enabled) return false;
-        if (menuKind(be) == MenuKind.NONE) return false;
-        return allowedIn(level, table);
+        if (menuKind(te) == MenuKind.NONE) return false;
+        return allowedIn(world, table);
     }
 
-    public static MenuKind menuKind(RandomizableContainerBlockEntity be) {
-        MenuKind kind = BLOCK_ENTITY_KINDS.get(be.getType());
+    public static boolean isProtected(EntityMinecartContainer cart) {
+        ResourceLocation table = cart.getLootTable();
+        if (table == null || cart.world.isRemote) return false;
+        OwnLootConfig c = OwnLoot.config();
+        if (!c.enabled || !c.minecarts) return false;
+        if (menuKind(cart) == MenuKind.NONE) return false;
+        return allowedIn(cart.world, table);
+    }
+
+    public static MenuKind menuKind(IInventory container) {
+        MenuKind kind = KINDS.get(container.getClass());
         if (kind == null) {
-            kind = computeKind(be);
-            BLOCK_ENTITY_KINDS.put(be.getType(), kind);
+            kind = computeKind(container);
+            KINDS.put(container.getClass(), kind);
         }
         return kind;
     }
 
-    private static MenuKind computeKind(RandomizableContainerBlockEntity be) {
-        if (isBlockedType(be.getType())) return MenuKind.NONE;
-        if (be instanceof CrafterBlockEntity) return MenuKind.NONE;
-        if (be instanceof ShulkerBoxBlockEntity) return MenuKind.SHULKER;
-        if (be instanceof DispenserBlockEntity) return be.getContainerSize() == 9 ? MenuKind.DISPENSER : MenuKind.NONE;
-        if (be instanceof HopperBlockEntity) return be.getContainerSize() == 5 ? MenuKind.HOPPER : MenuKind.NONE;
-        return chestKindForSize(be);
-    }
-
-    public static boolean isProtected(DecoratedPotBlockEntity pot) {
-        ResourceKey<LootTable> table = pot.getLootTable();
-        if (table == null) return false;
-        Level level = pot.getLevel();
-        if (level == null || level.isClientSide()) return false;
-        OwnLootConfig c = OwnLoot.config();
-        if (!c.enabled || !c.pots || isBlockedType(pot.getType())) return false;
-        return allowedIn(level, table);
-    }
-
-    public static boolean isProtected(BrushableBlockEntity brushable) {
-        ResourceKey<LootTable> table = ((BrushableBlockEntityAccessor) brushable).ownloot$getLootTable();
-        if (table == null) return false;
-        Level level = brushable.getLevel();
-        if (level == null || level.isClientSide()) return false;
-        OwnLootConfig c = OwnLoot.config();
-        if (!c.enabled || !c.brushables || isBlockedType(brushable.getType())) return false;
-        return allowedIn(level, table);
-    }
-
-    private static boolean isBlockedType(BlockEntityType<?> type) {
-        Boolean blocked = BLOCKED_TYPES.get(type);
-        if (blocked == null) {
-            ResourceLocation id = BuiltInRegistries.BLOCK_ENTITY_TYPE.getKey(type);
-            blocked = id == null || isBlacklisted(id);
-            BLOCKED_TYPES.put(type, blocked);
+    private static MenuKind computeKind(IInventory container) {
+        ResourceLocation id = container instanceof TileEntity
+                ? TileEntity.getKey(((TileEntity) container).getClass())
+                : EntityList.getKey((net.minecraft.entity.Entity) container);
+        if (id == null || isBlacklisted(id)) return MenuKind.NONE;
+        int size = container.getSizeInventory();
+        if (container instanceof TileEntityShulkerBox) return MenuKind.SHULKER;
+        if (container instanceof TileEntityDispenser) return size == 9 ? MenuKind.DISPENSER : MenuKind.NONE;
+        if (container instanceof TileEntityHopper || container instanceof EntityMinecartHopper) {
+            return size == 5 ? MenuKind.HOPPER : MenuKind.NONE;
         }
-        return blocked;
-    }
-
-    public static boolean isProtected(ContainerEntity container) {
-        ResourceKey<LootTable> table = Compat.lootTable(container);
-        if (table == null) return false;
-        Level level = container.level();
-        if (level.isClientSide()) return false;
-        OwnLootConfig c = OwnLoot.config();
-        if (!c.enabled) return false;
-        if (container instanceof AbstractMinecart ? !c.minecarts : !c.boats) return false;
-        if (menuKind(container) == MenuKind.NONE) return false;
-        return allowedIn(level, table);
-    }
-
-    public static MenuKind menuKind(ContainerEntity container) {
-        EntityType<?> type = ((Entity) container).getType();
-        MenuKind kind = ENTITY_KINDS.get(type);
-        if (kind == null) {
-            ResourceLocation id = BuiltInRegistries.ENTITY_TYPE.getKey(type);
-            if (isBlacklisted(id)) kind = MenuKind.NONE;
-            else if (container instanceof MinecartHopper) kind = container.getContainerSize() == 5 ? MenuKind.HOPPER : MenuKind.NONE;
-            else kind = chestKindForSize(container);
-            ENTITY_KINDS.put(type, kind);
-        }
-        return kind;
-    }
-
-    private static MenuKind chestKindForSize(Container container) {
-        int size = container.getContainerSize();
         return size > 0 && size <= 54 && size % 9 == 0 ? MenuKind.CHEST : MenuKind.NONE;
     }
 
@@ -221,18 +150,25 @@ public final class LootRules {
         return false;
     }
 
-    private static boolean allowedIn(Level level, ResourceKey<LootTable> table) {
+    private static boolean allowedIn(World world, ResourceLocation table) {
         Derived d = derived();
-        if (!d.blockedDimensions.isEmpty() && d.blockedDimensions.contains(level.dimension())) return false;
-        if (!d.blockedTables.isEmpty() && d.blockedTables.contains(Compat.id(table))) return false;
-        return d.blockedTableNamespaces.isEmpty() || !d.blockedTableNamespaces.contains(Compat.id(table).getNamespace());
+        if (!d.blockedDimensions.isEmpty()
+                && (d.blockedDimensions.contains(dimensionName(world)) || d.blockedDimensions.contains(dimensionNumber(world)))) {
+            return false;
+        }
+        if (!d.blockedTables.isEmpty() && d.blockedTables.contains(table.toString())) return false;
+        return d.blockedTableNamespaces.isEmpty() || !d.blockedTableNamespaces.contains(table.getNamespace());
     }
 
     /** Ticks before a player's loot rerolls in this dimension; 0 means never. */
-    public static long refreshTicks(Level level) {
+    public static long refreshTicks(World world) {
         Derived d = derived();
-        Long perDim = d.refreshTicksByDimension.get(level.dimension());
-        return perDim != null ? perDim : d.defaultRefreshTicks;
+        if (!d.refreshTicksByDimension.isEmpty()) {
+            Long perDim = d.refreshTicksByDimension.get(dimensionName(world));
+            if (perDim == null) perDim = d.refreshTicksByDimension.get(dimensionNumber(world));
+            if (perDim != null) return perDim;
+        }
+        return d.defaultRefreshTicks;
     }
 
     /**
@@ -240,24 +176,24 @@ public final class LootRules {
      * With confirmation on, the first sneak-break arms a confirmation for {@code target}
      * and a second one within the window goes through.
      *
-     * @param target  a GlobalPos or entity UUID, so a confirmation only counts for the same thing
+     * @param target  a dimension + position string or an entity UUID, so a confirmation only counts for the same thing
      * @param copies  how many players already have their own loot here (shown in the warning)
-     * @param what    "chest", "pot", ... for the messages
+     * @param what    "chest", "minecart", ... for the messages
      */
     @Nullable
-    public static Component breakDenial(ServerPlayer player, Object target, int copies, String what) {
+    public static ITextComponent breakDenial(EntityPlayerMP player, Object target, int copies, String what) {
         OwnLootConfig c = OwnLoot.config();
         if (c.breakProtection == OwnLootConfig.BreakRule.ANYONE) return null;
-        if (c.breakProtection == OwnLootConfig.BreakRule.OPS_ONLY && !Compat.isOp(player)) {
-            return Component.literal("Only operators can break loot " + what + "s.").withStyle(ChatFormatting.RED);
+        if (c.breakProtection == OwnLootConfig.BreakRule.OPS_ONLY && !player.canUseCommand(2, "")) {
+            return colored("Only operators can break loot " + what + "s.", TextFormatting.RED);
         }
-        if (!player.isShiftKeyDown()) {
-            return Component.literal("This " + what + " has separate loot for every player. Sneak while breaking to destroy it.")
-                    .withStyle(ChatFormatting.YELLOW);
+        if (!player.isSneaking()) {
+            return colored("This " + what + " has separate loot for every player. Sneak while breaking to destroy it.",
+                    TextFormatting.YELLOW);
         }
         if (c.breakConfirmSeconds <= 0) return null;
         BreakConfirmation pending = (BreakConfirmation) player;
-        long now = player.level().getGameTime();
+        long now = player.world.getTotalWorldTime();
         if (pending.ownloot$confirms(target, now)) {
             // Keep it armed briefly so multi-hit breaks (minecarts) can finish.
             pending.ownloot$arm(target, now + 40);
@@ -266,7 +202,13 @@ public final class LootRules {
         pending.ownloot$arm(target, now + c.breakConfirmSeconds * 20L);
         String others = copies == 0 ? "Nobody has looted it yet."
                 : copies == 1 ? "1 player's own loot is inside." : copies + " players' own loot is inside.";
-        return Component.literal("Destroy this loot " + what + " for everyone? " + others
-                + " Break it again within " + c.breakConfirmSeconds + "s to confirm.").withStyle(ChatFormatting.GOLD);
+        return colored("Destroy this loot " + what + " for everyone? " + others
+                + " Break it again within " + c.breakConfirmSeconds + "s to confirm.", TextFormatting.GOLD);
+    }
+
+    private static ITextComponent colored(String text, TextFormatting color) {
+        ITextComponent component = new TextComponentString(text);
+        component.getStyle().setColor(color);
+        return component;
     }
 }

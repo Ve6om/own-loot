@@ -5,15 +5,18 @@ import com.google.gson.GsonBuilder;
 import com.google.gson.JsonParseException;
 import io.github.ve6om.ownloot.OwnLoot;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.Writer;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Plain JSON config (config/ownloot.json). Unknown or missing fields fall back to defaults,
@@ -28,7 +31,10 @@ public final class OwnLootConfig {
     /** Minutes before a player's loot in a container rerolls. 0 = never (one roll per player). */
     public int refreshMinutes = 0;
 
-    /** Per-dimension override of refreshMinutes, e.g. {"minecraft:overworld": 120}. */
+    /**
+     * Per-dimension override of refreshMinutes. Keys can be a dimension name ("the_nether"
+     * or "minecraft:the_nether") or a numeric id ("-1").
+     */
     public Map<String, Integer> refreshMinutesByDimension = new LinkedHashMap<>();
 
     /** Who may break a loot container: SNEAK (anyone, while sneaking), OPS_ONLY, or ANYONE. */
@@ -46,25 +52,16 @@ public final class OwnLootConfig {
     /** Chest minecarts (mineshafts) get per-player loot too. */
     public boolean minecarts = true;
 
-    /** Chest boats with a loot table get per-player loot too. */
-    public boolean boats = true;
-
-    /** Decorated pots (trial chambers): each player's hit drops their own loot; the pot stays. */
-    public boolean pots = true;
-
-    /** Suspicious sand/gravel: each player brushes out their own find; the block stays. */
-    public boolean brushables = true;
-
     /** Only handle containers from the "minecraft" namespace. */
     public boolean vanillaContainersOnly = false;
 
-    /** Block entity or entity type ids to leave alone, e.g. "somemod:crate". "somemod:*" matches a whole mod. */
-    public List<String> containerBlacklist = new ArrayList<>(List.of("lootr:*"));
+    /** Tile entity or entity ids to leave alone, e.g. "somemod:crate". "somemod:*" matches a whole mod. */
+    public List<String> containerBlacklist = new ArrayList<>();
 
     /** Loot table ids to leave alone. "somemod:*" matches a whole namespace. */
     public List<String> lootTableBlacklist = new ArrayList<>();
 
-    /** Dimension ids where loot stays vanilla (shared). */
+    /** Dimensions where loot stays vanilla (shared), by name or numeric id. */
     public List<String> dimensionBlacklist = new ArrayList<>();
 
     /** Particles shown only to players who haven't looted a nearby container yet. */
@@ -78,14 +75,15 @@ public final class OwnLootConfig {
         public int intervalTicks = 40;
         /** Block radius around the player. */
         public int radius = 16;
-        public String particle = "minecraft:happy_villager";
+        /** A 1.12 particle name such as "happyVillager" (the newer "minecraft:happy_villager" works too). */
+        public String particle = "happyVillager";
         public int count = 3;
     }
 
-    public static OwnLootConfig load(Path file) {
+    public static OwnLootConfig load(File file) {
         OwnLootConfig config = null;
-        if (Files.exists(file)) {
-            try (Reader reader = Files.newBufferedReader(file)) {
+        if (file.exists()) {
+            try (Reader reader = Files.newBufferedReader(file.toPath(), StandardCharsets.UTF_8)) {
                 config = GSON.fromJson(reader, OwnLootConfig.class);
             } catch (IOException | JsonParseException e) {
                 OwnLoot.LOGGER.error("Could not read {}, using defaults (the broken file is left untouched)", file, e);
@@ -95,8 +93,9 @@ public final class OwnLootConfig {
         if (config == null) config = new OwnLootConfig();
         sanitize(config);
         try {
-            Files.createDirectories(file.getParent());
-            try (Writer writer = Files.newBufferedWriter(file)) {
+            File parent = file.getParentFile();
+            if (parent != null) Files.createDirectories(parent.toPath());
+            try (Writer writer = Files.newBufferedWriter(file.toPath(), StandardCharsets.UTF_8)) {
                 GSON.toJson(config, writer);
             }
         } catch (IOException e) {
@@ -112,12 +111,12 @@ public final class OwnLootConfig {
         if (c.lootTableBlacklist == null) c.lootTableBlacklist = new ArrayList<>();
         if (c.dimensionBlacklist == null) c.dimensionBlacklist = new ArrayList<>();
         if (c.indicator == null) c.indicator = new Indicator();
-        if (c.indicator.particle == null) c.indicator.particle = "minecraft:happy_villager";
+        if (c.indicator.particle == null) c.indicator.particle = "happyVillager";
         // A stray null in a hand-edited list would otherwise crash the first blacklist check.
-        c.containerBlacklist.removeIf(java.util.Objects::isNull);
-        c.lootTableBlacklist.removeIf(java.util.Objects::isNull);
-        c.dimensionBlacklist.removeIf(java.util.Objects::isNull);
-        c.refreshMinutesByDimension.values().removeIf(java.util.Objects::isNull);
+        for (List<String> list : Arrays.asList(c.containerBlacklist, c.lootTableBlacklist, c.dimensionBlacklist)) {
+            list.removeIf(Objects::isNull);
+        }
+        c.refreshMinutesByDimension.values().removeIf(Objects::isNull);
         c.refreshMinutes = Math.max(0, c.refreshMinutes);
         c.breakConfirmSeconds = Math.max(0, Math.min(300, c.breakConfirmSeconds));
         c.indicator.intervalTicks = Math.max(1, c.indicator.intervalTicks);
