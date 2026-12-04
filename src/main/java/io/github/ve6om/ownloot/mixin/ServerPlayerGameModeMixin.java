@@ -15,6 +15,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.level.ServerPlayerGameMode;
 import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.RandomizableContainerBlockEntity;
 import org.spongepowered.asm.mixin.Final;
@@ -73,6 +74,7 @@ public abstract class ServerPlayerGameModeMixin {
         if (!LootRules.isProtectedBlock(be)) return;
         if (be instanceof RandomizableContainerBlockEntity container) container.setLootTable(null);
         else if (be instanceof DecoratedPotBlockEntity pot) pot.setLootTable(null);
+        else if (be instanceof BrushableBlockEntity brushable) ((BrushableBlockEntityAccessor) brushable).ownloot$setLootTable(null);
         PlayerLootStore store = ((LootHolder) be).ownloot$store();
         if (store != null) store.clear();
     }
@@ -92,6 +94,7 @@ public abstract class ServerPlayerGameModeMixin {
     @Unique
     private static String ownloot$name(BlockEntity be) {
         if (be instanceof DecoratedPotBlockEntity) return "pot";
+        if (be instanceof BrushableBlockEntity) return "block";
         return "container";
     }
 }

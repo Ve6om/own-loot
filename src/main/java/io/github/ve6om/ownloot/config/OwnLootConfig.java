@@ -52,6 +52,9 @@ public final class OwnLootConfig {
     /** Decorated pots (trial chambers): each player's hit drops their own loot; the pot stays. */
     public boolean pots = true;
 
+    /** Suspicious sand/gravel: each player brushes out their own find; the block stays. */
+    public boolean brushables = true;
+
     /** Only handle containers from the "minecraft" namespace. */
     public boolean vanillaContainersOnly = false;
 

@@ -2,6 +2,7 @@ package io.github.ve6om.ownloot.core;
 
 import io.github.ve6om.ownloot.OwnLoot;
 import io.github.ve6om.ownloot.config.OwnLootConfig;
+import io.github.ve6om.ownloot.mixin.BrushableBlockEntityAccessor;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -18,6 +19,7 @@ import net.minecraft.world.entity.vehicle.MinecartHopper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
+import net.minecraft.world.level.block.entity.BrushableBlockEntity;
 import net.minecraft.world.level.block.entity.CrafterBlockEntity;
 import net.minecraft.world.level.block.entity.DecoratedPotBlockEntity;
 import net.minecraft.world.level.block.entity.DispenserBlockEntity;
@@ -99,10 +101,11 @@ public final class LootRules {
         return new Derived(Set.copyOf(dims), Map.copyOf(refresh), c.refreshMinutes * 1200L, Set.copyOf(tables), Set.copyOf(tableNamespaces));
     }
 
-    /** Any per-player loot block: container or decorated pot. */
+    /** Any per-player loot block: container, decorated pot or suspicious sand/gravel. */
     public static boolean isProtectedBlock(@Nullable BlockEntity be) {
         if (be instanceof RandomizableContainerBlockEntity container) return isProtected(container);
         if (be instanceof DecoratedPotBlockEntity pot) return isProtected(pot);
+        if (be instanceof BrushableBlockEntity brushable) return isProtected(brushable);
         return false;
     }
 
@@ -111,6 +114,7 @@ public final class LootRules {
     public static ResourceKey<LootTable> lootTableOf(@Nullable BlockEntity be) {
         if (be instanceof RandomizableContainerBlockEntity container) return container.getLootTable();
         if (be instanceof DecoratedPotBlockEntity pot) return pot.getLootTable();
+        if (be instanceof BrushableBlockEntity brushable) return ((BrushableBlockEntityAccessor) brushable).ownloot$getLootTable();
         return null;
     }
 
@@ -153,6 +157,16 @@ public final class LootRules {
         if (level == null || level.isClientSide()) return false;
         OwnLootConfig c = OwnLoot.config();
         if (!c.enabled || !c.pots || isBlockedType(pot.getType())) return false;
+        return allowedIn(level, table);
+    }
+
+    public static boolean isProtected(BrushableBlockEntity brushable) {
+        ResourceKey<LootTable> table = ((BrushableBlockEntityAccessor) brushable).ownloot$getLootTable();
+        if (table == null) return false;
+        Level level = brushable.getLevel();
+        if (level == null || level.isClientSide()) return false;
+        OwnLootConfig c = OwnLoot.config();
+        if (!c.enabled || !c.brushables || isBlockedType(brushable.getType())) return false;
         return allowedIn(level, table);
     }
 

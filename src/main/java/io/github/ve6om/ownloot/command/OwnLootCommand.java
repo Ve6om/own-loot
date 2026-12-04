@@ -36,7 +36,7 @@ import java.util.Collection;
  */
 public final class OwnLootCommand {
     private static final SimpleCommandExceptionType NOT_LOOT =
-            new SimpleCommandExceptionType(Component.literal("That isn't a loot container or pot."));
+            new SimpleCommandExceptionType(Component.literal("That isn't a container, pot or suspicious block."));
     private static final SimpleCommandExceptionType NO_TARGET =
             new SimpleCommandExceptionType(Component.literal("Look at a loot block or give its position."));
 
